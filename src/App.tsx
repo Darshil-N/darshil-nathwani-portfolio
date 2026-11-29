@@ -3,10 +3,9 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { useEffect, lazy, Suspense, useState } from 'react';
-import LoadingScreen from './components/LoadingScreen';
+import { useEffect, lazy, Suspense } from 'react';
 import TouchFeedback from './components/TouchFeedback';
-import { markHeroVisited, markSiteReady } from './lib/siteReady';
+import { markSiteReady } from './lib/siteReady';
 import { TransitionOverlay, TransitionProvider } from './components/PageTransition';
 import './styles/optimizations.css';
 
@@ -15,7 +14,6 @@ const NotFound       = lazy(() => import('./pages/NotFound'));
 const ProjectsPage   = lazy(() => import('./pages/ProjectsPage'));
 const ProjectsBookPage = lazy(() => import('./pages/ProjectsBookPage'));
 
-const IS_HOME = window.location.pathname === '/';
 const queryClient = new QueryClient();
 
 const Fallback = () => (
@@ -43,6 +41,7 @@ const AppRoutes = () => (
     <Route path="/projects" element={
       <Suspense fallback={<Fallback />}><ProjectsBookPage /></Suspense>
     } />
+    <Route path="/hero2" element={<Navigate to="/" replace />} />
     <Route path="/project2" element={<Navigate to="/projects" replace />} />
     <Route path="/project"  element={<Navigate to="/projects" replace />} />
     <Route path="*" element={
@@ -52,8 +51,6 @@ const AppRoutes = () => (
 );
 
 const App = () => {
-  const [initialLoad, setInitialLoad] = useState(!IS_HOME);
-
   useEffect(() => {
     let stop: (() => void) | undefined;
     const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -62,29 +59,16 @@ const App = () => {
     return () => { stop?.(); if (!ric) window.clearTimeout(id); };
   }, []);
 
+  // The only loader is the home hero's own (the needle stitching the name), and it plays once per
+  // session, on the first visit to /. Every other page opens straight away.
   useEffect(() => {
-    if (IS_HOME) {
-      markSiteReady();
-    } else {
-      // Direct visits to non-home routes run LoadingScreen instead of HeroOrbit's loader,
-      // so navigating back home afterwards should skip HeroOrbit's loader.
-      markHeroVisited();
-    }
+    markSiteReady();
   }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <TouchFeedback />
-        {initialLoad && !IS_HOME && (
-          <LoadingScreen
-            onReveal={() => {
-              markSiteReady();
-              markHeroVisited();
-            }}
-            onComplete={() => setInitialLoad(false)}
-          />
-        )}
         <Toaster />
         <Sonner />
         <BrowserRouter>

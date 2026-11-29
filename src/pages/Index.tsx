@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import HeroOrbit from '../components/heroes/HeroOrbit';
+import HeroField from '../components/heroes/HeroField';
 import PhotoStrip from '../components/heroes/PhotoStrip';
 import FeaturedProjects from '../components/FeaturedProjects';
 import ProfessionalExperience from '../components/ProfessionalExperience';
@@ -32,11 +32,11 @@ const Index = () => {
     <>
       <CustomCursor />
 
-      {/* The hero carries its own loading screen, and hands its index over to the navbar as you scroll. */}
+      {/* The hero is its own loading screen: the needle stitches the name into the silk. */}
       <div className="flex flex-col min-h-screen bg-[#000000] relative overflow-x-clip text-[#FFFFFF]">
             {/* Opaque and above the footer, so the footer's curtain reveal works */}
             <main style={{ position: 'relative', zIndex: 1, backgroundColor: '#0C0C0E' }}>
-              <HeroOrbit />
+              <HeroField />
               <FeaturedProjects />
               <ProfessionalExperience />
               <Achievements />

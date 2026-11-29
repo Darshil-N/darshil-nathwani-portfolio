@@ -13,6 +13,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import CustomCursor from '../components/CustomCursor';
+import { deviceTier, rememberLite } from '../lib/gpuTier';
 import Book, { LIFT, SLAB, type BookHandle, type BookLeaf } from '../components/book/Book';
 import Popup, { type Kind } from '../components/book/Popup';
 import {
@@ -158,27 +159,6 @@ function Cylinder({ x, y, r, h, z, rim, body, top, shadow = 16 }: { x: number; y
   );
 }
 
-/**
- * How likely this machine is to struggle: 'hard' (software rendering, no WebGL: stay light), 'soft' (few cores, little memory, a
- * phone, an old integrated GPU: start light, but move up to the full scene if it proves smooth), or 'none' (go straight to full).
- */
-function deviceTier(): 'hard' | 'soft' | 'none' {
-  try {
-    const q = new URLSearchParams(location.search).get('lite');
-    if (q === '1') return 'hard';
-    if (q === '0') return 'none';
-    const gl = document.createElement('canvas').getContext('webgl');
-    const info = gl?.getExtension('WEBGL_debug_renderer_info');
-    const r = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-    if (!gl || /swiftshader|llvmpipe|software|basic render|microsoft basic/i.test(r)) return 'hard';
-    const n = navigator as Navigator & { deviceMemory?: number };
-    if ((n.hardwareConcurrency ?? 8) <= 4 || (n.deviceMemory ?? 8) <= 4 || matchMedia('(pointer: coarse)').matches || /Intel\(R\) (HD|UHD) Graphics [0-9]{3,4}/i.test(r)) return 'soft';
-    return 'none';
-  } catch {
-    return 'hard';
-  }
-}
-
 /** the light desk: one flat dark surface and a pool of light, nothing else */
 function LiteDesk() {
   return <Thing x={0} y={0.04} w={3} h={1.7} z={MAT_Z - 0.4} style={{ borderRadius: 18, background: 'radial-gradient(40% 45% at 40% 34%, rgba(237,235,230,0.07), transparent 70%), linear-gradient(135deg, #151716, #0c0d0d 60%, #090909)' }} />;
@@ -290,14 +270,20 @@ export default function ProjectsBookPage() {
         if (last && !document.hidden) {
           const dt = t - last;
           if (dt < 250) {
-            if (dt > 30) slow++;
+            if (dt > 22) slow++; // under ~45 fps reads as lag on a 3D scene
             n++;
           }
         }
         last = t;
         if (t - t0 > window_) {
-          if (lite && n > 40 && slow / n < 0.04) setLite(false); // smooth in the light scene: go full
-          else if (!lite && n > 30 && slow / n > 0.18) { locked.current = true; setLite(true); } // struggling: back to light, for good
+          // smooth with a lot of headroom in the light scene: go full
+          if (lite && n > 60 && slow / n < 0.02) setLite(false);
+          else if (!lite && n > 30 && slow / n > 0.08) {
+            // stuttering: back to light, for good, and remember it for next time
+            locked.current = true;
+            setLite(true);
+            rememberLite();
+          }
           return;
         }
         raf = requestAnimationFrame(tick);
@@ -500,7 +486,7 @@ export default function ProjectsBookPage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-dark">
-      <CustomCursor />
+      <CustomCursor plain={lite} />
       <Navbar />
       <main style={{ position: 'relative', zIndex: 1, backgroundColor: T.bg }}>
         {/* the pinned stage: 100svh to look at, plus the scroll that opens the book */}

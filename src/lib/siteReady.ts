@@ -3,9 +3,6 @@
 
 import { useEffect, useState } from 'react';
 
-/** How long the loading screen stays up. App.tsx and LoadingScreen.tsx both derive from this. */
-export const LOADING_MS = 5000;
-
 let ready = false;
 let heroVisited = false;
 const waiting = new Set<() => void>();

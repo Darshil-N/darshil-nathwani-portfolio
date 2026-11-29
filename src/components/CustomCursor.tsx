@@ -6,7 +6,8 @@ import { motion, useMotionValue, useSpring } from 'framer-motion';
  * pill carrying a short word (from data-cursor-text) over interactive
  * elements. Disabled on touch devices.
  */
-export default function CustomCursor() {
+/** `plain`: no blend mode. Over a heavy 3D scene, 'difference' makes the browser re-blend the whole screen every frame. */
+export default function CustomCursor({ plain = false }: { plain?: boolean } = {}) {
   const [enabled, setEnabled] = useState(false);
   const [label, setLabel] = useState<string | null>(null);
   const [grow, setGrow] = useState(false);
@@ -68,7 +69,7 @@ export default function CustomCursor() {
           height: isLabelled ? 34 : grow ? 14 : 8,
           backgroundColor: isLabelled ? '#0C0C0E' : grow ? '#A3E635' : '#F8FAFC',
           borderColor: isLabelled ? '#A3E635' : 'transparent',
-          mixBlendMode: isLabelled ? 'normal' : grow ? 'normal' : 'difference',
+          mixBlendMode: plain || isLabelled || grow ? 'normal' : 'difference',
         }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
         style={{

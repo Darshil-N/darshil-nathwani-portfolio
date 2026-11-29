@@ -129,6 +129,39 @@ class SoundController {
       // safe fallback
     }
   }
+
+  // A plucked string: a low, soft tone with a slight upper partial, decaying slowly.
+  public playPluck(freq = 110, strength = 1) {
+    if (!this.enabled) return;
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime;
+      const out = this.ctx.createGain();
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2400, t);
+      lp.frequency.exponentialRampToValueAtTime(300, t + 1.6);
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(0.05 * Math.min(1, strength), t + 0.008);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      [1, 2, 3.01].forEach((m, k) => {
+        const o = this.ctx!.createOscillator();
+        const g = this.ctx!.createGain();
+        o.type = k === 0 ? 'triangle' : 'sine';
+        o.frequency.setValueAtTime(freq * m, t);
+        g.gain.setValueAtTime([1, 0.35, 0.12][k], t);
+        o.connect(g);
+        g.connect(lp);
+        o.start(t);
+        o.stop(t + 2.3);
+      });
+      lp.connect(out);
+      out.connect(this.ctx.destination);
+    } catch {
+      /* audio unavailable */
+    }
+  }
 }
 
 export const sound = new SoundController();

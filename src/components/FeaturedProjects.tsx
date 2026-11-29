@@ -247,7 +247,7 @@ export default function FeaturedProjects() {
                 }}
               >
                 <span style={{ color: '#A3E635', fontSize: 12 }}>◈</span>
-                <span>Selected Works — 09</span>
+                <span>Selected Works — {String(FEATURED_PROJECTS.length).padStart(2, '0')}</span>
               </motion.div>
 
               <div style={{ overflow: 'hidden' }}>

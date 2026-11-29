@@ -4,25 +4,25 @@ export interface Experience {
   role: string;
   company: string;
   period: string;
+  /** Two-digit start year, derived from `period`. */
   year: string;
   type: string;
   summary: string;
   highlights: string[];
   links?: { label: string; url: string; isPlayStore?: boolean; isAppStore?: boolean }[];
+  /** Derived from `period`: true when it ends in "Present". */
   current?: boolean;
   featured?: boolean;
   /** Runs alongside the other roles instead of in sequence (e.g. freelance). */
   parallel?: boolean;
 }
 
-export const experiences: Experience[] = [
+const ENTRIES: Omit<Experience, 'year' | 'current'>[] = [
   {
     role: 'Part-Time Software Developer',
     company: 'Vina EduTech Pvt. Ltd.',
     period: 'Jul 2026 – Present',
-    year: '26',
     type: 'Production',
-    current: true,
     featured: true,
     summary:
       'Leading mobile and web development initiatives for flagship products. Shipped Crickraft AMS (web + Android on Play Store), StrengthKraft platform (web + Android on Play Store + iOS on App Store), and the official Vina EduTech corporate platform.',
@@ -44,7 +44,6 @@ export const experiences: Experience[] = [
     role: 'Full Stack Development Intern',
     company: 'Indian Chess Academy',
     period: 'March 2026 – Jun 2026',
-    year: '26',
     type: 'Internship',
     featured: true,
     summary:
@@ -63,7 +62,6 @@ export const experiences: Experience[] = [
     role: 'AI Research Intern',
     company: 'Grep Digital',
     period: 'Oct 2025 – Mar 2026',
-    year: '25',
     type: 'Research',
     featured: true,
     summary:
@@ -81,10 +79,8 @@ export const experiences: Experience[] = [
     role: 'Freelance Developer',
     company: 'Independent',
     period: '2025 – Present',
-    year: '25',
     type: 'Freelance',
     parallel: true,
-    current: true,
     summary:
       'Production client websites designed, built and shipped independently, including Velvet Academy.',
     highlights: [
@@ -96,6 +92,13 @@ export const experiences: Experience[] = [
     ],
   },
 ];
+
+/** year and current come from the period itself, so nothing goes stale. */
+export const experiences: Experience[] = ENTRIES.map((e) => ({
+  ...e,
+  year: (e.period.match(/\d{4}/)?.[0] ?? '').slice(2),
+  current: /present\s*$/i.test(e.period),
+}));
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
