@@ -220,13 +220,17 @@ const LETTER_EGGS: Record<string, { scar: string[]; off: string[] }> = {
 };
 /** Hidden achievements: a whole word, or the whole name, torn off. Each once a visit. */
 const ACHIEVEMENTS = {
-  first: { glyph: 'D', title: 'First name basis', text: 'Achievement unlocked: First name basis. Except there’s no first name.' },
-  last: { glyph: 'N', title: 'Family matters', text: 'Achievement unlocked: Family matters. You took the surname.' },
-  both: { glyph: 'DN', title: 'Anonymous', text: 'Achievement unlocked: Anonymous. Who am I now?' },
+  first: { glyph: 'D', riddle: 'A first name, undone.', title: 'First name basis', text: 'Achievement unlocked: First name basis. Except there’s no first name.' },
+  last: { glyph: 'N', riddle: 'Family, removed.', title: 'Family matters', text: 'Achievement unlocked: Family matters. You took the surname.' },
+  both: { glyph: 'DN', riddle: 'Become no one.', title: 'Anonymous', text: 'Achievement unlocked: Anonymous. Who am I now?' },
 };
 export type AchievementId = keyof typeof ACHIEVEMENTS;
 const unlocked = new Set<AchievementId>();
 const ORDER: AchievementId[] = ['first', 'last', 'both'];
+/** What the visitor has discovered: 0 nothing, 1 dragged, 2 tore the silk, 3 stitched a letter, 4 tore a letter off. */
+let discovered = 0;
+export type TearKind = 'plain' | 'scar' | 'off' | 'gone';
+const HINTS = ['Nothing here is just for looking.', 'Every thread has a limit.', 'Some threads matter more than others.', 'Scars rarely hold twice.', 'What’s left of a name?'];
 /** How each letter of the name has been treated, for the rest of the visit: 0 whole, 1 stitched over, 2 off. */
 const LETTERS = ['DARSHIL', 'NATHWANI'];
 const scars = LETTERS.map((w) => [...w].map(() => ({ lvl: 0, at: -1e9 })));
@@ -1019,6 +1023,8 @@ type SilkOpts = {
   onResumeBox: (b: Box) => void;
   /** A hidden achievement was just unlocked. */
   onAchievement: (id: AchievementId) => void;
+  /** The silk was torn: where, and what it did. */
+  onTear: (kind: TearKind) => void;
 };
 
 function mountSilk(host: HTMLElement, canvas: HTMLCanvasElement, opts: SilkOpts) {
@@ -1230,7 +1236,7 @@ function mountSilk(host: HTMLElement, canvas: HTMLCanvasElement, opts: SilkOpts)
     setPtr(e);
   };
   const onDown = (e: PointerEvent) => {
-    if (!started || e.button !== 0 || (e.target as HTMLElement).closest('a,button')) return;
+    if (!started || e.button !== 0 || (e.target as HTMLElement).closest('a,button,[data-no-grab]')) return;
     setPtr(e);
     if (!ptr.on) return;
     if (isTouch(e)) {
@@ -1416,6 +1422,7 @@ function mountSilk(host: HTMLElement, canvas: HTMLCanvasElement, opts: SilkOpts)
       const sc = scars[hit.n][hit.i];
       scarVer++;
       let text: string;
+      const was = sc.lvl;
       if (sc.lvl >= 2) text = nextGone();
       else {
         sc.lvl++;
@@ -1442,7 +1449,11 @@ function mountSilk(host: HTMLElement, canvas: HTMLCanvasElement, opts: SilkOpts)
         }
       }
       st.egg = { text, p: 0, from: sc.lvl >= 2 && time - sc.at > 50 ? 400 : LETTER.egg };
-    } else st.egg = { text: nextEgg(), p: 0, from: EGG_FROM };
+      opts.onTear(was >= 2 ? 'gone' : was === 0 ? 'scar' : 'off');
+    } else {
+      st.egg = { text: nextEgg(), p: 0, from: EGG_FROM };
+      opts.onTear('plain');
+    }
     eggAt = time;
   };
 
@@ -1627,6 +1638,14 @@ export default function HeroField() {
   const [badges, setBadges] = useState<AchievementId[]>(() => ORDER.filter((id) => unlocked.has(id)));
   const [fresh, setFresh] = useState<AchievementId | null>(null);
   const unlock = useRef<(id: AchievementId) => void>(() => undefined);
+  const [stage, setStage] = useState(discovered);
+  const discover = (n: number) => {
+    if (n <= discovered) return;
+    discovered = n;
+    setStage(n);
+  };
+  const [riddle, setRiddle] = useState<AchievementId | null>(null);
+  const isTouchDevice = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   unlock.current = (id) => {
     setBadges(ORDER.filter((x) => unlocked.has(x)));
     setFresh(id);
@@ -1668,9 +1687,10 @@ export default function HeroField() {
           still,
           instant: instant || liveRef.current,
           lite,
-          onPlay: () => setPlayed(true),
+          onPlay: () => { setPlayed(true); discover(1); },
           getLoad: () => loadRef.current,
           onAchievement: (id) => unlock.current(id),
+          onTear: (kind) => discover(kind === 'plain' ? 2 : kind === 'scar' ? 3 : 4),
           onResumeBox: (b) => {
             const el = resumeBtn.current;
             if (!el) return;
@@ -1848,58 +1868,88 @@ export default function HeroField() {
 
       {/* hidden achievements: circular badges at the top (kept until refresh), and confetti */}
       <canvas ref={confettiEl} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 6 }} />
-      {badges.length > 0 && (
-        <div style={{ position: 'absolute', left: '50%', top: compact ? 12 : 20, transform: 'translateX(-50%)', zIndex: 7, display: 'flex', gap: compact ? 10 : 14, alignItems: 'flex-start' }}>
-          {badges.map((id) => (
-            <motion.div
-              key={id}
-              role="img"
-              aria-label={`Hidden achievement: ${ACHIEVEMENTS[id].title}`}
-              title={ACHIEVEMENTS[id].title}
-              initial={{ scale: 0.3, opacity: 0, rotate: -40 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-              style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'default' }}
-            >
-              <div
-                style={{
-                  width: compact ? 38 : 48, height: compact ? 38 : 48, borderRadius: '50%', display: 'grid', placeItems: 'center', position: 'relative',
-                  border: `1.5px solid ${LIME}`,
-                  background: 'radial-gradient(circle at 35% 30%, #23262a 0%, #0c0d0e 70%)',
-                  boxShadow: `0 0 ${id === fresh ? 26 : 12}px rgba(163,230,53,${id === fresh ? 0.55 : 0.28}), inset 0 1px 0 rgba(255,255,255,0.08)`,
-                  transition: 'box-shadow .8s',
-                }}
+      {/* the row (and the ghosts of the rest) only appears once the first achievement is unlocked */}
+      {live && !failed && badges.length > 0 && (
+        <div data-no-grab style={{ position: 'absolute', left: compact ? pad : '50%', top: compact ? 12 : 20, transform: compact ? 'none' : 'translateX(-50%)', zIndex: 7, display: 'flex', gap: compact ? 10 : 14, alignItems: 'flex-start' }}>
+          {ORDER.map((id) => {
+            const got = badges.includes(id);
+            const label = got ? ACHIEVEMENTS[id].title : ACHIEVEMENTS[id].riddle;
+            const show = id === fresh || riddle === id;
+            return (
+              <motion.div
+                key={id + (got ? '-got' : '-ghost')}
+                role="img"
+                aria-label={got ? `Hidden achievement: ${ACHIEVEMENTS[id].title}` : `Locked achievement. Hint: ${ACHIEVEMENTS[id].riddle}`}
+                initial={got ? { scale: 0.3, opacity: 0, rotate: -40 } : { opacity: 0 }}
+                animate={got ? { scale: 1, opacity: 1, rotate: 0 } : { opacity: 1 }}
+                transition={got ? { type: 'spring', stiffness: 260, damping: 16 } : { duration: 1.2, ease: EASE }}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && setRiddle(id)}
+                onPointerLeave={(e) => e.pointerType === 'mouse' && setRiddle(null)}
+                onClick={() => isTouchDevice && setRiddle(riddle === id ? null : id)}
+                style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'default' }}
               >
-                {/* a stitched inner ring */}
-                <span style={{ position: 'absolute', inset: compact ? 4 : 5, borderRadius: '50%', border: '1px dashed rgba(163,230,53,0.55)' }} />
-                <span style={{ fontFamily: "'Inter Tight', sans-serif", fontWeight: 900, fontSize: id === 'both' ? (compact ? 12 : 15) : compact ? 15 : 19, letterSpacing: '-0.04em', color: LIME, textShadow: '0 0 10px rgba(163,230,53,0.6)' }}>
-                  {ACHIEVEMENTS[id].glyph}
-                </span>
-              </div>
-              {/* the title, shown as it's unlocked */}
-              <motion.span
-                initial={false}
-                animate={{ opacity: id === fresh ? 1 : 0, y: id === fresh ? 0 : -4 }}
-                transition={{ duration: 0.5 }}
-                style={{ position: 'absolute', top: '100%', marginTop: 8, fontFamily: MONO, fontSize: compact ? 9 : 10, letterSpacing: '0.18em', textTransform: 'uppercase', color: TXT, whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 1px 6px #000' }}
-              >
-                {ACHIEVEMENTS[id].title}
-              </motion.span>
-            </motion.div>
-          ))}
+                <div
+                  style={
+                    got
+                      ? {
+                          width: compact ? 38 : 48, height: compact ? 38 : 48, borderRadius: '50%', display: 'grid', placeItems: 'center', position: 'relative',
+                          border: `1.5px solid ${LIME}`,
+                          background: 'radial-gradient(circle at 35% 30%, #23262a 0%, #0c0d0e 70%)',
+                          boxShadow: `0 0 ${id === fresh ? 26 : 12}px rgba(163,230,53,${id === fresh ? 0.55 : 0.28}), inset 0 1px 0 rgba(255,255,255,0.08)`,
+                          transition: 'box-shadow .8s',
+                        }
+                      : {
+                          // locked: a faint ghost, dashed like an unfinished stitch
+                          width: compact ? 38 : 48, height: compact ? 38 : 48, borderRadius: '50%', display: 'grid', placeItems: 'center', position: 'relative',
+                          border: `1.5px dashed rgba(248,250,252,${riddle === id ? 0.45 : 0.22})`,
+                          background: 'rgba(10,10,11,0.45)',
+                          transition: 'border-color .4s',
+                        }
+                  }
+                >
+                  {got && <span style={{ position: 'absolute', inset: compact ? 4 : 5, borderRadius: '50%', border: '1px dashed rgba(163,230,53,0.55)' }} />}
+                  <span
+                    style={{
+                      fontFamily: "'Inter Tight', sans-serif", fontWeight: 900, letterSpacing: '-0.04em',
+                      fontSize: got && id === 'both' ? (compact ? 12 : 15) : compact ? 15 : 19,
+                      color: got ? LIME : `rgba(248,250,252,${riddle === id ? 0.55 : 0.28})`,
+                      textShadow: got ? '0 0 10px rgba(163,230,53,0.6)' : 'none',
+                    }}
+                  >
+                    {got ? ACHIEVEMENTS[id].glyph : '?'}
+                  </span>
+                </div>
+                {/* the title as it's unlocked; the riddle on hover (tap on phones) */}
+                <motion.span
+                  initial={false}
+                  animate={{ opacity: show ? 1 : 0, y: show ? 0 : -4 }}
+                  transition={{ duration: 0.4 }}
+                  style={{ position: 'absolute', top: '100%', marginTop: 8, fontFamily: MONO, fontSize: compact ? 9 : 10, letterSpacing: got ? '0.18em' : '0.08em', textTransform: got ? 'uppercase' : 'none', fontStyle: got ? 'normal' : 'italic', color: got ? TXT : 'rgba(248,250,252,0.7)', whiteSpace: 'nowrap', pointerEvents: 'none', textShadow: '0 1px 6px #000' }}
+                >
+                  {label}
+                </motion.span>
+              </motion.div>
+            );
+          })}
         </div>
       )}
 
-      {/* the hint, until the first pull */}
-      {!compact && !failed && (
-        <motion.div
-          aria-hidden
-          animate={{ opacity: live && !played ? 1 : 0 }}
-          transition={{ duration: 0.8, delay: live && !played ? 3.6 : 0 }}
-          style={{ position: 'absolute', right: pad, bottom: `calc(${pad} + 4px)`, fontFamily: MONO, fontSize: 9.5, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(248,250,252,0.35)', pointerEvents: 'none' }}
+      {/* the hint: one step ahead of the visitor, sewn in fresh each time they find something */}
+      {!failed && live && stage < HINTS.length && !(badges.length === ORDER.length) && (
+        <div
+          aria-live="polite"
+          style={{ position: 'absolute', right: pad, bottom: `calc(${compact ? 16 : 20}px + env(safe-area-inset-bottom, 0px))`, zIndex: 4, pointerEvents: 'none', textAlign: 'right' }}
         >
-          Grab the silk
-        </motion.div>
+          <motion.div
+            key={stage}
+            initial={{ clipPath: 'inset(0 100% 0 0)', opacity: 0.4 }}
+            animate={{ clipPath: 'inset(0 0% 0 0)', opacity: 1 }}
+            transition={{ duration: 1.1, ease: EASE, delay: stage === 0 && !instant ? 3.6 : 0.9 }}
+            style={{ fontFamily: MONO, fontSize: compact ? 9 : 9.5, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(248,250,252,0.42)', whiteSpace: 'nowrap', paddingBottom: 5, backgroundImage: 'linear-gradient(90deg, rgba(163,230,53,0.55) 50%, transparent 50%)', backgroundSize: '8px 1px', backgroundRepeat: 'repeat-x', backgroundPosition: '0 100%' }}
+          >
+            {stage === 0 && isTouchDevice ? 'Hold the silk a moment.' : HINTS[stage]}
+          </motion.div>
+        </div>
       )}
 
       {/* email — bottom left (under NATHWANI on phones) */}
