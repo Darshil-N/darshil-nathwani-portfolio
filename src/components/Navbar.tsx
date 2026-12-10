@@ -37,6 +37,7 @@ const NAV_ITEMS = [
   { label: 'Experience', id: 'experience' },
   { label: 'Honors', id: 'achievements' },
   { label: 'Skills', id: 'skills' },
+  { label: 'Education', id: 'education' },
   { label: 'Gallery', id: 'moments' },
   { label: 'Contact', id: 'contact' },
 ];
@@ -206,7 +207,7 @@ export default function Navbar({ handoff }: { handoff?: MotionValue<number> } = 
           className="pointer-events-auto mx-auto flex items-center justify-between"
           aria-label="Primary"
           animate={{
-            maxWidth: scrolled ? 1080 : 1800,
+            maxWidth: scrolled ? 1200 : 1800,
             marginTop: scrolled ? 14 : 0,
             borderRadius: scrolled ? 999 : 0,
             backgroundColor: scrolled ? 'rgba(12,12,14,0.78)' : 'rgba(12,12,14,0)',
@@ -303,7 +304,7 @@ export default function Navbar({ handoff }: { handoff?: MotionValue<number> } = 
           </AnimatePresence>
 
           {/* Links with the sliding lime pill */}
-          <div className="hidden lg:flex items-center gap-1" onMouseLeave={() => setHovered(null)}>
+          <div className="hidden min-[1180px]:flex items-center gap-0.5" onMouseLeave={() => setHovered(null)}>
             {NAV_ITEMS.map((item) => {
               const isCurrent = activeSection === item.id;
               const showPill = pillTarget === item.id;
@@ -319,7 +320,7 @@ export default function Navbar({ handoff }: { handoff?: MotionValue<number> } = 
                   onFocus={() => setHovered(item.id)}
                   onBlur={() => setHovered(null)}
                   aria-current={isCurrent ? 'true' : undefined}
-                  className="relative px-4 py-2 text-[12.5px] font-semibold uppercase tracking-[0.1em] cursor-pointer"
+                  className="relative px-3 py-2 text-[12.5px] font-semibold uppercase tracking-[0.08em] cursor-pointer whitespace-nowrap"
                   style={{
                     color: showPill ? LIME : isCurrent ? '#F8FAFC' : 'rgba(255,255,255,0.45)',
                     transition: 'color 0.25s',
@@ -350,7 +351,7 @@ export default function Navbar({ handoff }: { handoff?: MotionValue<number> } = 
           <div className="flex items-center gap-2 sm:gap-3">
             {time && (
               <div
-                className="hidden xl:flex items-center gap-2 px-3 py-1.5"
+                className="hidden 2xl:flex items-center gap-2 px-3 py-1.5"
                 style={{ fontFamily: "'JetBrains Mono', monospace" }}
                 title="Bengaluru local time"
               >
@@ -419,7 +420,7 @@ export default function Navbar({ handoff }: { handoff?: MotionValue<number> } = 
               }}
               aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={isMenuOpen}
-              className="lg:hidden relative w-10 h-10 rounded-full border border-white/15 cursor-pointer"
+              className="min-[1180px]:hidden relative w-10 h-10 rounded-full border border-white/15 cursor-pointer"
             >
               <motion.span
                 aria-hidden
@@ -449,7 +450,7 @@ export default function Navbar({ handoff }: { handoff?: MotionValue<number> } = 
             animate={{ clipPath: 'inset(0 0 0% 0)' }}
             exit={{ clipPath: 'inset(0 0 100% 0)' }}
             transition={{ duration: reduce ? 0 : 0.7, ease: E }}
-            className="lg:hidden fixed inset-0 z-40 flex flex-col"
+            className="min-[1180px]:hidden fixed inset-0 z-40 flex flex-col"
             style={{ backgroundColor: '#0C0C0E', padding: 'calc(6.5rem + env(safe-area-inset-top, 0px)) 1.5rem calc(2rem + env(safe-area-inset-bottom, 0px))' }}
           >
             {/* Lime glow */}

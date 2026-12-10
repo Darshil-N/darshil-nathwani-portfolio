@@ -3,12 +3,14 @@ import { motion } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
 import { TransitionLink } from '../components/PageTransition';
 import { ArrowLeft } from 'lucide-react';
+import { useSEO } from '../lib/seo';
 
 const E = [0.76, 0, 0.24, 1] as const;
 const LIME = '#A3E635';
 
 const NotFound = () => {
   const location = useLocation();
+  useSEO({ title: 'Page not found — Darshil Nathwani', description: 'This page does not exist.', path: location.pathname, noindex: true });
 
   useEffect(() => {
     console.error('404 Error: User attempted to access non-existent route:', location.pathname);

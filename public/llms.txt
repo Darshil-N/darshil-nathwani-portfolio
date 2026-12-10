@@ -2,9 +2,13 @@
 
 This site is a personal portfolio focused on AI/ML, full-stack development, hackathons, research, and technical leadership.
 
+## Who
+Darshil Nathwani — AI engineer and full-stack developer in Bengaluru, India. Information Science & Engineering at Dayananda Sagar College of Engineering (DSCE). Research on Drishti-AI published at IEEE TENCON 2026.
+
 ## Best Starting Points
-- / - Home page with the full portfolio narrative and sectioned content
-- /projects - Project gallery and detailed project modals
+- / - Home page: selected work, experience, on-campus roles (Numerano, AWS Student Builder Group DSCE), honors, skills, education, gallery and contact
+- /projects - Projects bound as a book, with detailed project pages
+- /projects/list - The full list of 20+ projects
 - /resume/Minimalist White and Grey Professional Resume.pdf - Public resume PDF
 
 ## Topics Covered

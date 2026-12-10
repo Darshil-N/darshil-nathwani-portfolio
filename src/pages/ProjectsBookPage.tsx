@@ -8,6 +8,7 @@
  * The classic list stays at /projects/list.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSEO } from '../lib/seo';
 import { AnimatePresence, animate, motion, motionValue, useMotionValueEvent, useScroll, useTransform, type AnimationPlaybackControls, type MotionValue } from 'framer-motion';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -251,6 +252,11 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export default function ProjectsBookPage() {
+  useSEO({
+    title: 'Projects — Darshil Nathwani',
+    description: 'Projects by Darshil Nathwani, bound as a book: Drishti-AI (IEEE TENCON 2026), Crickraft, StrengthKraft, Indian Chess Academy, Velvet Academy and more.',
+    path: '/projects',
+  });
   const wrap = useRef<HTMLDivElement>(null);
   const book = useRef<BookHandle>(null);
   const ready = useSiteReady();

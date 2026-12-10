@@ -13,9 +13,11 @@ import Contact from '../components/Contact';
 import Footer from '../components/Footer';
 import CustomCursor from '../components/CustomCursor';
 import { useLocation } from 'react-router-dom';
+import { useSEO, HOME_SEO } from '../lib/seo';
 
 const Index = () => {
   const location = useLocation();
+  useSEO(HOME_SEO);
 
   useEffect(() => {
     if (location.state?.scrollTo) {

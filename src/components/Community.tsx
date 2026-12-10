@@ -8,7 +8,7 @@
  * Drag a pass and it swings; hover tilts it under a moving laminate gloss; click turns it over to show
  * what I did there. On phones a tap brings it to the centre, in focus, and turns it over.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { CLUBS, eventsFor, splitDate, type Club } from '../data/community';
@@ -149,7 +149,7 @@ function shapePath(kind: string, s: number) {
 function Sticker({ e, k, size = STICKER }: { e: Ev; k: number; size?: number }) {
   const v = VINYL[k % VINYL.length];
   const d = shapePath(e.kind, size);
-  const id = `st-${e.date}-${k}`;
+  const id = `st-${useId().replace(/:/g, '')}`;
   const { day, month } = splitDate(e.date);
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'block', overflow: 'visible' }}>
@@ -161,6 +161,8 @@ function Sticker({ e, k, size = STICKER }: { e: Ev; k: number; size?: number }) 
           <stop offset="1" stopColor="#fff" stopOpacity="0.08" />
         </linearGradient>
       </defs>
+      {/* its shadow on the card, then the white backing it was cut from */}
+      <path d={d} fill="rgba(0,0,0,0.38)" stroke="rgba(0,0,0,0.38)" strokeWidth={9} strokeLinejoin="round" transform="translate(2 5)" />
       {/* the white backing the sticker was cut from, a little larger than the print */}
       <path d={d} fill="#fbfbf8" stroke="#fbfbf8" strokeWidth={9} strokeLinejoin="round" />
       <path d={d} fill={v.fill} />
@@ -223,7 +225,7 @@ function Back({ c, on }: { c: Club; on: boolean }) {
               animate={on && open === null ? { scale: 1, opacity: 1, rotate: slot.r } : { scale: open === k ? 1.15 : 0.4, opacity: 0, rotate: slot.r + (open === k ? 0 : 30) }}
               whileHover={{ scale: 1.07, rotate: slot.r * 0.4, y: -4 }}
               transition={{ type: 'spring', stiffness: 380, damping: 16, delay: on && open === null ? 0.32 + k * 0.12 : 0 }}
-              style={{ position: 'absolute', left: `calc(${slot.x * 100}% - ${size / 2}px)`, top: `calc(${slot.y * 100}% - ${size / 2}px)`, width: size, height: size, padding: 0, minHeight: 0, background: 'none', border: 0, cursor: 'pointer', zIndex: k + 1, filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.45))', pointerEvents: open === null ? 'auto' : 'none' }}
+              style={{ position: 'absolute', left: `calc(${slot.x * 100}% - ${size / 2}px)`, top: `calc(${slot.y * 100}% - ${size / 2}px)`, width: size, height: size, padding: 0, minHeight: 0, background: 'none', border: 0, cursor: 'pointer', zIndex: k + 1, pointerEvents: open === null ? 'auto' : 'none' }}
             >
               <Sticker e={e} k={k} size={size} />
             </motion.button>
@@ -245,7 +247,7 @@ function Back({ c, on }: { c: Club; on: boolean }) {
             style={{ position: 'absolute', left: 20, right: 20, top: 70, bottom: 38, display: 'flex', flexDirection: 'column', cursor: 'default' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <motion.div initial={{ rotate: -30, scale: 0.6 }} animate={{ rotate: -8, scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 14 }} style={{ filter: 'drop-shadow(0 5px 7px rgba(0,0,0,0.45))', flexShrink: 0 }}>
+              <motion.div initial={{ rotate: -30, scale: 0.6 }} animate={{ rotate: -8, scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 14 }} style={{ flexShrink: 0 }}>
                 <Sticker e={sel} k={open!} size={70} />
               </motion.div>
               <div>
@@ -278,6 +280,13 @@ function Back({ c, on }: { c: Club; on: boolean }) {
 
 /** A card with thickness: the faces, turned by `flipped`, with a pointer tilt. */
 function Card({ c, flipped, tilt, gloss }: { c: Club; flipped: boolean; tilt: { x: number; y: number }; gloss: number }) {
+  // which face is showing: switched halfway through the turn (phone browsers don't reliably hide a turned face's contents)
+  const [backShown, setBackShown] = useState(flipped);
+  useEffect(() => {
+    const t = setTimeout(() => setBackShown(flipped), 230);
+    return () => clearTimeout(t);
+  }, [flipped]);
+  const face = (show: boolean): React.CSSProperties => ({ position: 'absolute', inset: 0, transformStyle: 'preserve-3d', visibility: show ? 'visible' : 'hidden' });
   return (
     <motion.div
       animate={{ rotateY: (flipped ? 180 : 0) + tilt.x * 14, rotateX: -tilt.y * 10 }}
@@ -286,14 +295,14 @@ function Card({ c, flipped, tilt, gloss }: { c: Club; flipped: boolean; tilt: { 
     >
       {/* the plastic's core, between the two printed faces: seen edge-on as the card turns */}
       <div aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 16, background: '#2a2a2f', transform: 'translateZ(-1.5px)' }} />
-      <Front c={c} gloss={gloss} />
-      <Back c={c} on={flipped} />
+      <div style={face(!backShown)}><Front c={c} gloss={gloss} /></div>
+      <div style={face(backShown)}><Back c={c} on={backShown} /></div>
     </motion.div>
   );
 }
 
 /* ───────── a pass on its lanyard ───────── */
-function Lanyard({ c, i, inView, onFocus, hidden }: { c: Club; i: number; inView: boolean; onFocus: () => void; hidden: boolean }) {
+function Lanyard({ c, i, len, inView, onFocus, hidden }: { c: Club; i: number; len: number; inView: boolean; onFocus: () => void; hidden: boolean }) {
   const strapL = useRef<HTMLDivElement>(null);
   const strapR = useRef<HTMLDivElement>(null);
   const hang = useRef<HTMLDivElement>(null);
@@ -311,7 +320,7 @@ function Lanyard({ c, i, inView, onFocus, hidden }: { c: Club; i: number; inView
     const s = S.current;
     s.a1 = (i ? -1 : 1) * 0.16;
     s.a2 = (i ? -1 : 1) * 0.3;
-    const L1 = c.strapLen, Lc = CH * 0.55 + CLIP_H;
+    const L1 = len, Lc = CH * 0.55 + CLIP_H;
     const g = 2400; // px/s²
     let last = performance.now(), raf = 0, glossLast = 0;
     const step = (now: number) => {
@@ -351,7 +360,7 @@ function Lanyard({ c, i, inView, onFocus, hidden }: { c: Club; i: number; inView
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [inView, c.strapLen, i]);
+  }, [inView, len, i]);
 
   // dragging: the clip follows your hand (the strap swings to it), the card trails behind
   const stage = useRef<HTMLDivElement>(null);
@@ -399,7 +408,7 @@ function Lanyard({ c, i, inView, onFocus, hidden }: { c: Club; i: number; inView
       animate={{ y: inView ? 0 : -900 }}
       transition={{ type: 'spring', stiffness: 55, damping: 9, mass: 1.1, delay: 0.1 + i * 0.25 }}
       ref={stage}
-      style={{ position: 'relative', width: CW + 40, height: c.strapLen + CLIP_H + CH + 40, visibility: hidden ? 'hidden' : 'visible' }}
+      style={{ position: 'relative', width: CW + 40, height: len + CLIP_H + CH + 40, visibility: hidden ? 'hidden' : 'visible' }}
     >
       <div style={{ position: 'absolute', left: '50%', top: 0, width: 0, height: 0 }}>
         {/* the shadow on the wall behind */}
@@ -502,8 +511,20 @@ export default function Community() {
     return () => clearTimeout(t);
   }, [focus]);
   const focused = CLUBS.find((c) => c.id === focus);
-  const scale = compact ? 0.56 : 1;
-  const tallest = Math.max(...CLUBS.map((c) => c.strapLen)) + CLIP_H + CH + 60;
+  const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
+  useEffect(() => {
+    const f = () => setVw(window.innerWidth);
+    window.addEventListener('resize', f);
+    return () => window.removeEventListener('resize', f);
+  }, []);
+  // desktop: side by side at full size; phones: one above the other, as large as the screen allows
+  const scale = compact ? Math.min(1, (vw - 24) / (CW + 40)) : 1;
+  const lens = CLUBS.map((c) => (compact ? 150 : c.strapLen));
+  const GAP_STACK = 90; // room for the next lanyard to come down between the passes
+  const stageH = (k: number) => lens[k] + CLIP_H + CH + 40;
+  const areaH = compact
+    ? CLUBS.reduce((sum, _, k) => sum + stageH(k), 0) + GAP_STACK * (CLUBS.length - 1) + 20
+    : Math.max(...lens) + CLIP_H + CH + 60;
 
   return (
     <section ref={sec} id="community" aria-label="On campus" style={{ position: 'relative', zIndex: 10, background: BG, color: TXT, overflow: 'hidden', padding: 'clamp(5rem, 9vw, 8rem) 0 clamp(3rem, 6vw, 5rem)' }}>
@@ -528,11 +549,11 @@ export default function Community() {
       </ul>
 
       {/* the passes, hanging from above; the straps fade in from out of frame */}
-      <div style={{ position: 'relative', height: tallest * scale, marginTop: 'clamp(-40px, -2vw, -10px)', WebkitMaskImage: 'linear-gradient(180deg, transparent 0, #000 120px)', maskImage: 'linear-gradient(180deg, transparent 0, #000 120px)' }}>
+      <div style={{ position: 'relative', height: areaH * scale, marginTop: 'clamp(-40px, -2vw, -10px)', WebkitMaskImage: 'linear-gradient(180deg, transparent 0, #000 120px)', maskImage: 'linear-gradient(180deg, transparent 0, #000 120px)' }}>
         <div aria-hidden style={{ position: 'absolute', left: '50%', top: '30%', width: 900, height: 700, marginLeft: -450, borderRadius: '50%', background: 'radial-gradient(circle, rgba(163,230,53,0.09), transparent 62%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', left: '50%', top: 0, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center', display: 'flex', gap: compact ? 10 : 'clamp(40px, 7vw, 120px)', alignItems: 'flex-start' }}>
+        <div style={{ position: 'absolute', left: '50%', top: 0, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center', display: 'flex', flexDirection: compact ? 'column' : 'row', gap: compact ? GAP_STACK : 'clamp(40px, 7vw, 120px)', alignItems: compact ? 'center' : 'flex-start' }}>
           {CLUBS.map((c, i) => (
-            <Lanyard key={c.id} c={c} i={i} inView={inView} hidden={focus === c.id} onFocus={() => setFocus(c.id)} />
+            <Lanyard key={c.id} c={c} i={i} len={lens[i]} inView={inView} hidden={focus === c.id} onFocus={() => setFocus(c.id)} />
           ))}
         </div>
       </div>
