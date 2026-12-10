@@ -3,6 +3,7 @@ import HeroField from '../components/heroes/HeroField';
 import PhotoStrip from '../components/heroes/PhotoStrip';
 import FeaturedProjects from '../components/FeaturedProjects';
 import ProfessionalExperience from '../components/ProfessionalExperience';
+import Community from '../components/Community';
 import Skills from '../components/Skills';
 import SoftSkills from '../components/SoftSkills';
 import Education from '../components/Education';
@@ -39,6 +40,7 @@ const Index = () => {
               <HeroField />
               <FeaturedProjects />
               <ProfessionalExperience />
+              <Community />
               <Achievements />
               <Skills />
               <SoftSkills />
